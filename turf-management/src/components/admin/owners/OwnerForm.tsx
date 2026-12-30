@@ -14,17 +14,19 @@ const inputs = [
 
 interface Props {
   initial?: Owner;
+  readOnly?: boolean;
   onSave: (data: OwnerInput) => void;
 }
 
-export default function OwnerForm({ initial, onSave }: Props) {
+export default function OwnerForm({ initial, readOnly, onSave }: Props) {
   const { register, handleSubmit, watch, formState: { errors } } = useForm<OwnerInput>({
     resolver: zodResolver(ownerSchema),
     defaultValues: { plan: "Monthly", ...initial, access: "invite", password: "" },
   });
 
   return (
-    <form onSubmit={handleSubmit(onSave)} noValidate className="space-y-3">
+    <form onSubmit={handleSubmit(onSave)} noValidate>
+      <fieldset disabled={readOnly} className="space-y-3">
       {inputs.map(([key, label, type]) => (
         <label key={key} className="block text-sm font-medium">
           {label}
@@ -54,9 +56,10 @@ export default function OwnerForm({ initial, onSave }: Props) {
           {errors.password && <span className="text-xs text-destructive">{errors.password.message}</span>}
         </label>
       )}
-      <button type="submit" className="min-h-11 w-full rounded-lg bg-primary font-medium text-primary-foreground">
+      {!readOnly && <button type="submit" className="min-h-11 w-full rounded-lg bg-primary font-medium text-primary-foreground">
         {initial ? "Save changes" : "Add owner"}
-      </button>
+      </button>}
+      </fieldset>
     </form>
   );
 }

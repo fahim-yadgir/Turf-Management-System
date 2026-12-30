@@ -60,3 +60,16 @@ main :is(.rounded-xl, .rounded-2xl).bg-card:not(dialog):hover {
 @media (prefers-reduced-motion: reduce) {
   main .bg-card { transition: none !important; translate: none !important; }
 }
+
+/* Smaller text on phones. Spacing and button heights stay the same. */
+@media (max-width: 639px) {
+  :root {
+    --text-xs: 0.6875rem;
+    --text-sm: 0.75rem;
+    --text-base: 0.875rem;
+    --text-lg: 1rem;
+    --text-xl: 1.125rem;
+    --text-2xl: 1.25rem;
+  }
+  body { font-size: 0.875rem; }
+}
