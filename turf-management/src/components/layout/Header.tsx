@@ -1,15 +1,16 @@
-import { Bell, ChevronDown, LogOut, Menu, Settings } from "lucide-react";
+import { Bell, ChevronDown, LogOut, Settings } from "lucide-react";
 import { useState } from "react";
 import { useDispatch } from "react-redux";
-import { Link, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { useAdminList } from "@/features/admin/adminSlice";
 import { statusOf } from "@/features/admin/subscriptions";
+import PeriodFilter from "@/components/admin/dashboard/PeriodFilter";
 import { loggedOut } from "@/features/auth/authSlice";
 
 const iconButton = "grid size-11 place-items-center rounded-lg hover:bg-muted";
 const menuItem = "flex min-h-11 w-full items-center gap-2 px-4 text-sm hover:bg-muted";
 
-export default function Header({ onMenuClick }: { onMenuClick: () => void }) {
+export default function Header() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [subs] = useAdminList("subs");
@@ -18,6 +19,7 @@ export default function Header({ onMenuClick }: { onMenuClick: () => void }) {
     ...subs.filter((s) => statusOf(s.expiry) !== "Active").map((s) => ({ to: "/admin/subscriptions", text: `${s.business}: ${statusOf(s.expiry).toLowerCase()}, ${s.expiry}` })),
     ...payments.filter((p) => p.status === "Pending").map((p) => ({ to: "/admin/payments", text: `${p.owner}: payment pending` })),
   ];
+  const { pathname } = useLocation();
   const dispatch = useDispatch();
   const navigate = useNavigate();
 
@@ -27,11 +29,13 @@ export default function Header({ onMenuClick }: { onMenuClick: () => void }) {
   }
 
   return (
-    <header className="sticky top-0 z-10 flex h-16 items-center gap-2 border-b border-border bg-card px-3 lg:px-6">
-      <button type="button" onClick={onMenuClick} aria-label="Open menu" className={`${iconButton} lg:hidden`}>
-        <Menu className="size-5" />
-      </button>
-      <p className="font-semibold">Super Admin</p>
+    <header className="sticky top-0 z-10 flex min-h-16 items-center py-1 gap-2 border-b border-border bg-card px-3 lg:px-6">
+      {pathname === "/admin/dashboard" && (
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <h1 className="text-lg font-semibold">Dashboard</h1>
+          <PeriodFilter />
+        </div>
+      )}
 
       <button
         type="button"

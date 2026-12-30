@@ -37,3 +37,26 @@ body {
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   padding-bottom: env(safe-area-inset-bottom);
 }
+
+/* Colored side on every admin card; the color sweeps across on hover */
+main :is(.rounded-xl, .rounded-2xl).bg-card:not(dialog) {
+  --accent: #f97316;
+  background-image:
+    linear-gradient(var(--accent), var(--accent)),
+    linear-gradient(color-mix(in srgb, var(--accent) 4%, transparent), color-mix(in srgb, var(--accent) 4%, transparent));
+  background-repeat: no-repeat;
+  background-size: 4px 100%, 0 100%;
+  transition: background-size 0.4s ease, border-color 0.3s, box-shadow 0.3s, translate 0.3s;
+}
+main :is(.rounded-xl, .rounded-2xl).bg-card:nth-child(4n + 2) { --accent: #3b82f6; }
+main :is(.rounded-xl, .rounded-2xl).bg-card:nth-child(4n + 3) { --accent: #10b981; }
+main :is(.rounded-xl, .rounded-2xl).bg-card:nth-child(4n) { --accent: #8b5cf6; }
+main :is(.rounded-xl, .rounded-2xl).bg-card:not(dialog):hover {
+  background-size: 4px 100%, 100% 100%;
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--border));
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 8%, transparent);
+  translate: 0 -2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  main .bg-card { transition: none !important; translate: none !important; }
+}
