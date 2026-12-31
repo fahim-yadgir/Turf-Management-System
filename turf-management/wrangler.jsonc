@@ -1,0 +1,10 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "turf-management",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    // serve index.html for React Router URLs such as /admin/dashboard
+    "not_found_handling": "single-page-application"
+  }
+}

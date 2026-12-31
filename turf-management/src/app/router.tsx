@@ -1,5 +1,6 @@
 import { createBrowserRouter, Navigate } from "react-router";
 import AdminLayout from "@/components/layout/AdminLayout";
+import OwnerLayout from "@/components/layout/OwnerLayout";
 import Login from "@/pages/auth/Login";
 import NotFound from "@/pages/NotFound";
 import AdminDashboard from "@/pages/admin/Dashboard";
@@ -33,6 +34,7 @@ export const router = createBrowserRouter([
   },
   {
     path: "/owner",
+    element: <OwnerLayout />,
     children: [
       { index: true, element: <Navigate to="dashboard" replace /> },
       { path: "dashboard", element: <OwnerDashboard /> },
