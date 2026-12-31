@@ -1,6 +1,5 @@
 import { X } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
-import { cn } from "@/utils/cn";
 
 interface Props {
   title: string;
@@ -10,7 +9,7 @@ interface Props {
 }
 
 // Render this only while it should be open.
-export default function Modal({ title, onClose, drawer, children }: Props) {
+export default function Modal({ title, onClose, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -22,10 +21,7 @@ export default function Modal({ title, onClose, drawer, children }: Props) {
       ref={ref}
       onClose={onClose}
       aria-label={title}
-      className={cn(
-        "w-full max-w-md bg-card p-5 text-foreground backdrop:bg-black/50",
-        drawer ? "my-0 mr-0 ml-auto h-dvh max-h-none" : "m-auto rounded-xl",
-      )}
+      className="m-auto max-h-[85dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-xl bg-card p-5 text-foreground backdrop:bg-black/50"
     >
       <div className="mb-4 flex items-center justify-between">
         <h2 className="text-lg font-semibold">{title}</h2>

@@ -8,17 +8,20 @@ const field = "mt-1 min-h-11 w-full rounded-lg border border-border bg-card px-3
 interface Props {
   businesses: string[];
   plans: Plan[];
-  current?: Subscription; // set when renewing
+  current?: Subscription; // set when renewing or editing
+  edit?: boolean;
   onSave: (data: Omit<Subscription, "id">) => void;
 }
 
-export default function AssignForm({ businesses, plans, current, onSave }: Props) {
+export default function AssignForm({ businesses, plans, current, edit, onSave }: Props) {
   const choices = plans.filter((p) => p.active);
   const [business, setBusiness] = useState(current?.business ?? businesses[0]);
   const [planName, setPlanName] = useState(
     choices.find((p) => p.name === current?.plan)?.name ?? choices[0]?.name ?? "",
   );
-  const [start, setStart] = useState(current && current.expiry > today() ? current.expiry : today());
+  const [start, setStart] = useState(
+    edit && current ? current.start : current && current.expiry > today() ? current.expiry : today(),
+  );
 
   const plan = choices.find((p) => p.name === planName);
   const expiry = plan && start ? addMonths(start, plan.months) : "";
@@ -49,7 +52,7 @@ export default function AssignForm({ businesses, plans, current, onSave }: Props
       </div>
       <p>Expiry date: {expiry || "choose a start date"}</p>
       <button type="submit" className="min-h-11 w-full rounded-lg bg-primary text-primary-foreground">
-        {current ? "Renew subscription" : "Assign plan"}
+        {edit ? "Save changes" : current ? "Renew subscription" : "Assign plan"}
       </button>
     </form>
   );

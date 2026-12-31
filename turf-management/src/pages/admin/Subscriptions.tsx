@@ -1,10 +1,12 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import AssignForm from "@/components/admin/subscriptions/AssignForm";
 import PlanForm from "@/components/admin/subscriptions/PlanForm";
+import DataTable from "@/components/common/DataTable";
 import Modal from "@/components/common/Modal";
 import { useAdminList } from "@/features/admin/adminSlice";
-import { statusOf, type Plan, type Subscription } from "@/features/admin/subscriptions";
+import { statusOf, today, type Plan, type Subscription } from "@/features/admin/subscriptions";
 import { cn } from "@/utils/cn";
 
 const tabs = ["All", "Active", "Expired", "Upcoming expiry", "Plans"] as const;
@@ -13,10 +15,12 @@ const primary = "min-h-11 rounded-lg bg-primary px-4 text-sm font-medium text-pr
 const colors = { Active: "text-success", Expiring: "text-warning", Expired: "text-destructive" };
 
 type Dialog =
-  | { type: "assign"; current?: Subscription }
+  | { type: "assign"; current?: Subscription; edit?: boolean }
   | { type: "view"; current: Subscription }
   | { type: "plan"; plan?: Plan }
   | null;
+
+const daysLeft = (expiry: string) => Math.round((Date.parse(expiry) - Date.parse(today())) / 86_400_000);
 
 export default function AdminSubscriptions() {
   const [tab, setTab] = useState<(typeof tabs)[number]>("All");
@@ -24,10 +28,15 @@ export default function AdminSubscriptions() {
   const [plans, setPlans] = useAdminList("plans");
   const [owners] = useAdminList("owners");
   const [dialog, setDialog] = useState<Dialog>(null);
+  const [days, setDays] = useState(0); // 0 means any
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => setSlot(document.getElementById("header-slot")), []);
   const close = () => setDialog(null);
+  const dayOptions = tab === "Active" ? [7, 15, 30, 60, 90] : tab === "Upcoming expiry" ? [7, 15, 30] : [];
 
   const shown = subs.filter((s) => {
     const status = statusOf(s.expiry);
+    if (dayOptions.length && days && daysLeft(s.expiry) > days) return false;
     if (tab === "Active") return status !== "Expired";
     if (tab === "Expired") return status === "Expired";
     if (tab === "Upcoming expiry") return status === "Expiring";
@@ -41,7 +50,7 @@ export default function AdminSubscriptions() {
     setSubs((list) =>
       id ? list.map((s) => (s.id === id ? { ...data, id } : s)) : [...list, { ...data, id: crypto.randomUUID() }],
     );
-    toast.success(id ? "Subscription renewed" : "Plan assigned");
+    toast.success(dialog?.type === "assign" && dialog.edit ? "Changes saved" : id ? "Subscription renewed" : "Plan assigned");
     close();
   }
 
@@ -56,21 +65,32 @@ export default function AdminSubscriptions() {
 
   return (
     <div className="space-y-4 p-4 lg:p-6">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold">Subscriptions</h1>
-        <button type="button" className={primary} onClick={() => setDialog(tab === "Plans" ? { type: "plan" } : { type: "assign" })}>
-          {tab === "Plans" ? "Add plan" : "Assign plan"}
-        </button>
-      </div>
+      {slot && createPortal(
+        <>
+          <h1 className="truncate text-lg font-semibold">Subscriptions</h1>
+          <button type="button" className="h-9 shrink-0 rounded-lg bg-primary px-3 text-xs font-medium text-primary-foreground"
+            onClick={() => setDialog(tab === "Plans" ? { type: "plan" } : { type: "assign" })}>
+            {tab === "Plans" ? "Add plan" : "Assign plan"}
+          </button>
+        </>,
+        slot,
+      )}
 
       <div className="flex gap-2 overflow-x-auto">
         {tabs.map((t) => (
-          <button key={t} type="button" onClick={() => setTab(t)} aria-pressed={tab === t}
+          <button key={t} type="button" onClick={() => { setTab(t); setDays(0); }} aria-pressed={tab === t}
             className={cn(button, "shrink-0", tab === t && "border-primary bg-primary text-primary-foreground hover:bg-primary")}>
             {t}
           </button>
         ))}
       </div>
+
+      {dayOptions.length > 0 && (
+        <select value={days} onChange={(e) => setDays(Number(e.target.value))} aria-label="Days left" className="h-9 rounded-lg border border-border bg-card px-2 text-xs">
+          <option value={0}>Any days left</option>
+          {dayOptions.map((d) => <option key={d} value={d}>{d} days or less</option>)}
+        </select>
+      )}
 
       {tab === "Plans" ? (
         <div className="grid gap-4 sm:grid-cols-3">
@@ -85,27 +105,29 @@ export default function AdminSubscriptions() {
           ))}
         </div>
       ) : (
-        <ul className="divide-y divide-border rounded-xl border border-border bg-card">
-          {shown.map((s) => (
-            <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
-              <div>
-                <p className="font-medium">{s.business}</p>
-                <p className="text-sm text-muted-foreground">{s.plan} plan, expires {s.expiry}</p>
-                <p className={cn("text-sm font-medium", colors[statusOf(s.expiry)])}>{statusOf(s.expiry)}</p>
-              </div>
-              <div className="flex gap-2">
-                <button type="button" className={button} onClick={() => setDialog({ type: "view", current: s })}>View</button>
-                <button type="button" className={button} onClick={() => setDialog({ type: "assign", current: s })}>Renew</button>
-              </div>
-            </li>
-          ))}
-          {shown.length === 0 && <li className="p-6 text-center text-sm text-muted-foreground">No subscriptions in this tab.</li>}
-        </ul>
+        <DataTable
+          rows={shown}
+          rowKey={(s) => s.id}
+          columns={[
+            { label: "Business", value: (s) => s.business },
+            { label: "Plan", value: (s) => s.plan },
+            { label: "Start", value: (s) => s.start },
+            { label: "Expiry", value: (s) => s.expiry },
+            { label: "Days left", value: (s) => Math.max(0, daysLeft(s.expiry)) },
+            { label: "Status", value: (s) => statusOf(s.expiry), render: (s) => <span className={colors[statusOf(s.expiry)]}>{statusOf(s.expiry)}</span> },
+          ]}
+          actions={(s) => (
+            <>
+              <button type="button" className={button} onClick={() => setDialog({ type: "view", current: s })}>View</button>
+              <button type="button" className={button} onClick={() => setDialog({ type: "assign", current: s })}>Renew</button>
+            </>
+          )}
+        />
       )}
 
       {dialog?.type === "assign" && (
-        <Modal title={dialog.current ? "Renew subscription" : "Assign plan"} onClose={close}>
-          <AssignForm businesses={dialog.current ? [dialog.current.business] : unassigned} plans={plans} current={dialog.current} onSave={saveSub} />
+        <Modal key={dialog.edit ? "edit" : "assign"} title={dialog.edit ? "Edit subscription" : dialog.current ? "Renew subscription" : "Assign plan"} onClose={close}>
+          <AssignForm businesses={dialog.current ? [dialog.current.business] : unassigned} plans={plans} current={dialog.current} edit={dialog.edit} onSave={saveSub} />
         </Modal>
       )}
       {dialog?.type === "plan" && (
@@ -129,6 +151,9 @@ export default function AdminSubscriptions() {
               </div>
             ))}
           </dl>
+          <button type="button" className={`${primary} mt-5 w-full`} onClick={() => setDialog({ type: "assign", current: dialog.current, edit: true })}>
+            Edit
+          </button>
         </Modal>
       )}
     </div>

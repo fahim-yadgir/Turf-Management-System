@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useDispatch } from "react-redux";
 import { useNavigate } from "react-router";
 import { toast } from "sonner";
@@ -30,10 +31,12 @@ export default function AdminSettings() {
   const [emailAlerts, setEmailAlerts] = useState(true);
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => setSlot(document.getElementById("header-slot")), []);
 
   return (
     <div className="max-w-2xl space-y-4 p-4 lg:p-6">
-      <h1 className="text-xl font-semibold">Settings</h1>
+      {slot && createPortal(<h1 className="text-lg font-semibold">Settings</h1>, slot)}
 
       <div className="flex gap-2 overflow-x-auto">
         {tabs.map((t) => (

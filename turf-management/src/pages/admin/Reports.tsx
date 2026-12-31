@@ -1,4 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import DataTable from "@/components/common/DataTable";
+import { periods, rangeOf } from "@/features/admin/period";
 import BarCard from "@/components/admin/dashboard/BarCard";
 import { monthly } from "@/features/admin/dashboardData";
 import type { Payment } from "@/features/admin/payments";
@@ -24,7 +27,7 @@ const getReports = (payments: Payment[], subs: Subscription[]): Record<Tab, { he
   Subscription: {
     headers: ["Business", "Plan", "Start", "Expiry"],
     total: "Subscriptions",
-    rows: subs.map((s) => ({ month: s.start.slice(0, 7), label: s.plan, value: 1, cells: [s.business, s.plan, s.start, s.expiry] })),
+    rows: subs.map((s) => ({ month: s.start, label: s.plan, value: 1, cells: [s.business, s.plan, s.start, s.expiry] })),
   },
   "Owner Growth": {
     headers: ["Month", "New owners"],
@@ -34,23 +37,28 @@ const getReports = (payments: Payment[], subs: Subscription[]): Record<Tab, { he
   Payments: {
     headers: ["Receipt", "Owner", "Date", "Method", "Status", "Amount (₹)"],
     total: "Total amount, paid and pending (₹)",
-    rows: payments.map((p) => ({ month: p.date.slice(0, 7), label: p.method, value: p.amount, cells: [p.id, p.owner, p.date, p.method, p.status, p.amount] })),
+    rows: payments.map((p) => ({ month: p.date, label: p.method, value: p.amount, cells: [p.id, p.owner, p.date, p.method, p.status, p.amount] })),
   },
 });
 
-const field = "min-h-11 w-full rounded-lg border border-border bg-card px-3 text-sm";
+const compact = "h-9 min-w-0 rounded-lg border border-border bg-card px-1.5 text-xs disabled:opacity-40 sm:px-4";
 const button = "min-h-11 rounded-lg border border-border px-4 text-sm";
-const printCss = "@media print { aside, header, .no-print { display: none !important } div:has(> main) { padding-left: 0 } body { background: #fff } }";
+const printCss = "@media print { aside, header, nav, .no-print { display: none !important } div:has(> main) { padding-left: 0 } body { background: #fff } }";
 
 export default function AdminReports() {
   const [tab, setTab] = useState<Tab>("Revenue");
+  const [period, setPeriod] = useState("all");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => setSlot(document.getElementById("header-slot")), []);
 
   const [payments] = useAdminList("payments");
   const [subs] = useAdminList("subs");
   const report = getReports(payments, subs)[tab];
-  const rows = report.rows.filter((r) => (!from || r.month >= from) && (!to || r.month <= to));
+  const [start, end] = rangeOf(period, from, to);
+  // "month" holds a full date, or only YYYY-MM for monthly totals
+  const rows = report.rows.filter((r) => r.month >= start.slice(0, r.month.length) && r.month <= end.slice(0, r.month.length));
   const total = rows.reduce((sum, r) => sum + r.value, 0);
 
   const grouped = new Map<string, number>();
@@ -60,7 +68,20 @@ export default function AdminReports() {
   return (
     <div className="space-y-4 p-4 lg:p-6">
       <style>{printCss}</style>
-      <h1 className="text-xl font-semibold">{tab} report</h1>
+      {slot && createPortal(
+        <>
+          <h1 className="truncate text-base font-semibold sm:text-lg">Reports</h1>
+          <select value={period} onChange={(e) => setPeriod(e.target.value)} aria-label="Period" className={compact}>
+            {Object.entries(periods).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          </select>
+          <button type="button" className={compact} disabled={!rows.length} aria-label="Export Excel (CSV)"
+            onClick={() => exportCsv(`${tab}-report.csv`, [report.headers, ...rows.map((r) => r.cells)])}>
+            Excel<span className="hidden sm:inline"> (CSV)</span>
+          </button>
+          <button type="button" className={compact} disabled={!rows.length} onClick={() => window.print()}>PDF</button>
+        </>,
+        slot,
+      )}
 
       <div className="no-print flex gap-2 overflow-x-auto">
         {tabs.map((t) => (
@@ -71,17 +92,12 @@ export default function AdminReports() {
         ))}
       </div>
 
-      <div className="no-print grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <label className="text-sm">From month<input type="month" value={from} onChange={(e) => setFrom(e.target.value)} className={field} /></label>
-        <label className="text-sm">To month<input type="month" value={to} onChange={(e) => setTo(e.target.value)} className={field} /></label>
-        <button type="button" className={cn(button, "self-end")} disabled={!rows.length}
-          onClick={() => exportCsv(`${tab}-report.csv`, [report.headers, ...rows.map((r) => r.cells)])}>
-          Export Excel (CSV)
-        </button>
-        <button type="button" className={cn(button, "self-end")} disabled={!rows.length} onClick={() => window.print()}>
-          Export PDF
-        </button>
-      </div>
+      {period === "custom" && (
+        <div className="no-print flex gap-2">
+          <input type="date" aria-label="From date" value={from} onChange={(e) => setFrom(e.target.value)} className={compact} />
+          <input type="date" aria-label="To date" value={to} onChange={(e) => setTo(e.target.value)} className={compact} />
+        </div>
+      )}
 
       <div className="grid grid-cols-2 gap-4">
         <div className="rounded-xl border border-border bg-card p-4">
@@ -95,22 +111,16 @@ export default function AdminReports() {
       </div>
 
       {rows.length === 0 ? (
-        <p className="rounded-xl border border-border bg-card p-6 text-center text-sm">No data in this range. Change the months.</p>
+        <p className="rounded-xl border border-border bg-card p-6 text-center text-sm">No data in this range. Change the period.</p>
       ) : (
         <>
           <BarCard title={`${tab} chart`} data={chart} dataKey="value" name={report.total} />
-          <div className="overflow-x-auto rounded-xl border border-border bg-card">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-muted">
-                <tr>{report.headers.map((h) => <th key={h} className="p-3 font-medium">{h}</th>)}</tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {rows.map((r) => (
-                  <tr key={String(r.cells[0])}>{r.cells.map((c, i) => <td key={i} className="whitespace-nowrap p-3">{c}</td>)}</tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            key={tab}
+            rows={rows}
+            rowKey={(r) => String(r.cells[0])}
+            columns={report.headers.map((label, i) => ({ label, value: (r: Row) => r.cells[i] }))}
+          />
         </>
       )}
     </div>

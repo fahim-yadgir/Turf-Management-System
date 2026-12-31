@@ -21,17 +21,20 @@ export default function ListCard({ title, rows }: { title: string; rows: Row[] }
       {rows.length === 0 ? (
         <p className="py-6 text-sm text-muted-foreground">Nothing to show yet.</p>
       ) : (
-        <ul className="divide-y divide-border">
-          {rows.slice(start, start + PER_PAGE).map((row, i) => (
-            <li key={start + i} className="flex items-center justify-between gap-3 py-3">
-              <div className="min-w-0">
-                <p className="truncate text-sm font-medium">{row.title}</p>
-                <p className="truncate text-xs text-muted-foreground">{row.detail}</p>
-              </div>
-              <span className="shrink-0 text-sm font-medium">{row.value}</span>
-            </li>
-          ))}
-        </ul>
+        <table className="mt-2 w-full table-fixed text-left text-xs">
+          <thead className="bg-muted">
+            <tr>{["Name", "Details", "Value"].map((h) => <th key={h} className="p-2 font-medium">{h}</th>)}</tr>
+          </thead>
+          <tbody className="divide-y divide-border">
+            {rows.slice(start, start + PER_PAGE).map((row, i) => (
+              <tr key={start + i}>
+                <td className="break-words p-2 font-medium">{row.title}</td>
+                <td className="break-words p-2 text-muted-foreground">{row.detail}</td>
+                <td className="break-words p-2">{row.value}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       )}
       {pages > 1 && (
         <div className="mt-auto flex items-center justify-between gap-2 pt-3 text-xs text-muted-foreground">
