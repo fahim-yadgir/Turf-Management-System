@@ -1,16 +1,17 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
+import { useDispatch } from "react-redux";
 import { useNavigate } from "react-router";
 import { toast } from "sonner";
 import DataTable from "@/components/common/DataTable";
 import Modal from "@/components/common/Modal";
 import SimpleForm, { button, input, primary, type Field } from "@/components/owner/SimpleForm";
+import { loggedOut } from "@/features/auth/authSlice";
 import { useHeaderSlot, useOwner, type Row } from "@/features/owner/data";
 
 const tabs = ["Business", "Locations", "Grounds", "Rules", "Account"] as const;
-const business: Field[] = [["name", "Business name", "text", true], ["owner", "Owner name", "text", true], ["mobile", "Mobile", "tel", true], ["email", "Email", "email"], ["description", "Description"]];
-const location: Field[] = [["name", "Location name", "text", true], ["address", "Address", "text", true], ["contact", "Contact", "tel"], ["map", "Map coordinates"], ["status", "Status (Active / Inactive)"]];
-const ground: Field[] = [["name", "Ground name", "text", true], ["sport", "Sport type", "text", true], ["size", "Ground size"], ["facilities", "Facilities"], ["price", "Weekday price per hour", "number", true], ["weekend", "Weekend price", "number"], ["peak", "Peak price", "number"], ["peakFrom", "Peak starts at", "time"], ["customDate", "Custom price date", "date"], ["customPrice", "Custom price", "number"], ["status", "Status (Active / Inactive)"]];
+const business: Field[] = [["name", "Business name", "text", true], ["owner", "Owner name", "text", true], ["mobile", "Mobile", "tel", true, true], ["email", "Email", "email"], ["description", "Description"], ["logo", "Business logo", "image"]];
+const ground: Field[] = [["name", "Ground name", "text", true], ["sport", "Sport type", "text", true], ["size", "Ground size"], ["facilities", "Facilities"], ["price", "Weekday price per hour", "number", true], ["weekend", "Weekend price", "number"], ["peak", "Peak price", "number"], ["peakFrom", "Peak starts at", "time"], ["customDates", "Special prices (2027-01-26=1800, ...)"], ["description", "Description"], ["image", "Ground image", "image"], ["status", "Status (Active / Inactive)"]];
 const rules: Field[] = [["open", "Opening time", "time", true], ["close", "Closing time", "time", true], ["minutes", "Slot duration (minutes)", "number", true], ["advance", "Advance payment (%)", "number"], ["notes", "Booking rules"]];
 const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -21,12 +22,13 @@ export default function OwnerSettings() {
   const [edit, setEdit] = useState<Row | null>(null);
   const slot = useHeaderSlot();
   const navigate = useNavigate();
+  const dispatch = useDispatch();
 
   const isGround = tab === "Grounds";
   const list = isGround ? data.grounds.filter((g) => g.locationId === picked) : data.locations;
 
   function saveItem(item: Row) {
-    const key = isGround ? "grounds" : "locations";
+    const key = "grounds"; // locations are managed by the admin
     const all = data[key];
     const next = { ...item, status: /^inactive$/i.test(item.status ?? "") ? "Inactive" : "Active" };
     save({ [key]: item.id ? all.map((x) => (x.id === item.id ? next : x)) : [...all, { ...next, id: crypto.randomUUID(), locationId: picked }] });
@@ -49,7 +51,9 @@ export default function OwnerSettings() {
                 {data.locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
               </select>
             )}
-            <button type="button" className={`${primary} ml-auto shrink-0`} disabled={isGround && !picked} onClick={() => setEdit({})}>{isGround ? "Add ground" : "Add location"}</button>
+            {isGround
+              ? <button type="button" className={`${primary} ml-auto shrink-0`} disabled={!picked} onClick={() => setEdit({})}>Add ground</button>
+              : <p className="text-sm text-muted-foreground">Contact the admin to add or change a location.</p>}
           </div>
           <DataTable key={tab} rows={list} rowKey={(r) => r.id}
             columns={[
@@ -58,7 +62,7 @@ export default function OwnerSettings() {
               isGround ? { label: "Price", value: (r) => Number(r.price) } : { label: "Grounds", value: (r) => data.grounds.filter((g) => g.locationId === r.id).length },
               { label: "Status", value: (r) => r.status },
             ]}
-            actions={(r) => <button type="button" className={button} onClick={() => setEdit(r)}>Edit</button>} />
+            actions={isGround ? (r) => <button type="button" className={button} onClick={() => setEdit(r)}>Edit</button> : undefined} />
         </>
       )}
 
@@ -69,26 +73,26 @@ export default function OwnerSettings() {
               {dayNames.map((d, i) => (
                 <label key={d} className="flex min-h-11 items-center gap-1">
                   <input type="checkbox" checked={data.rules.days.includes(String(i))}
-                    onChange={(e) => save({ rules: { ...data.rules, days: e.target.checked ? data.rules.days + i : data.rules.days.replace(String(i), "") } })} /> {d}
+                    onChange={(e) => { toast.success("Operating days updated"); save({ rules: { ...data.rules, days: e.target.checked ? data.rules.days + i : data.rules.days.replace(String(i), "") } }); }} /> {d}
                 </label>
               ))}
             </div>
           )}
           <SimpleForm key={tab} fields={tab === "Business" ? business : rules} values={tab === "Business" ? data.business : data.rules}
-            onSave={(v) => { save(tab === "Business" ? { business: v } : { rules: v }); toast.success("Saved"); }} />
+            onSave={(v) => { save(tab === "Business" ? { business: { ...v, mobile: data.business.mobile } } : { rules: v }); toast.success("Saved"); }} />
         </section>
       )}
 
       {tab === "Account" && (
         <section className="space-y-2 rounded-xl border border-border bg-card p-4 text-sm">
           <p>Password change will be available once the backend is connected.</p>
-          <button type="button" className={button} onClick={() => navigate("/login")}>Log out</button>
+          <button type="button" className={button} onClick={() => { toast.success("Logged out"); dispatch(loggedOut()); navigate("/login"); }}>Log out</button>
         </section>
       )}
 
       {edit && (
-        <Modal title={`${edit.id ? "Edit" : "Add"} ${isGround ? "ground" : "location"}`} onClose={() => setEdit(null)}>
-          <SimpleForm fields={isGround ? ground : location} values={edit} onSave={saveItem} />
+        <Modal title={edit.id ? "Edit ground" : "Add ground"} onClose={() => setEdit(null)}>
+          <SimpleForm fields={ground} values={edit} onSave={saveItem} />
         </Modal>
       )}
     </div>

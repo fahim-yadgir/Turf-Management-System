@@ -1,5 +1,8 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
+import { toast } from "sonner";
+import { DonutChart } from "@/components/admin/dashboard/Charts";
+import { RevenueArea } from "@/components/owner/OwnerCharts";
 import BarCard from "@/components/admin/dashboard/BarCard";
 import DataTable from "@/components/common/DataTable";
 import { button, input, primary } from "@/components/owner/SimpleForm";
@@ -10,7 +13,7 @@ import { exportCsv } from "@/utils/exportCsv";
 
 const tabs = ["Bookings", "Revenue", "Expenses", "Ground-wise", "Customers", "Payments"] as const;
 const compact = "h-9 min-w-0 rounded-lg border border-border bg-card px-2 text-xs disabled:opacity-40";
-const printCss = "@media print { aside, header, nav, .no-print, a[href$='new=1'] { display: none !important } div:has(> main) { padding-left: 0 } }";
+const printCss = "@media print { aside, header, nav, .no-print, a[href$='new=1'], [data-sonner-toaster] { display: none !important } div:has(> main) { padding-left: 0 } }";
 
 export default function OwnerReports() {
   const [{ bookings, grounds }] = useOwner();
@@ -43,6 +46,32 @@ export default function OwnerReports() {
   rows.forEach((r) => groups.set(String(r[1]), (groups.get(String(r[1])) ?? 0) + Number(r[2])));
   const chart = [...groups].sort().map(([month, value]) => ({ month, value }));
 
+  // donut: [row -> slice name, row -> amount]
+  const pick = {
+    Bookings: [(r) => r[4], () => 1],
+    Revenue: [(r) => r[3], (r) => r[2]],
+    Expenses: [(r) => r[1], (r) => r[2]],
+    "Ground-wise": [(r) => r[1], (r) => r[3]],
+    Customers: [(r) => r[1], (r) => r[2]],
+    Payments: [(r) => r[1], (r) => r[2]],
+  } satisfies Record<(typeof tabs)[number], ((r: (string | number)[]) => string | number)[]>;
+  const slices = new Map<string, number>();
+  rows.forEach((r) => {
+    const name = String(pick[tab][0](r));
+    slices.set(name, (slices.get(name) ?? 0) + Number(pick[tab][1](r)));
+  });
+  const ranked = [...slices].map(([name, value]) => ({ name, value })).filter((x) => x.value > 0).sort((a, b) => b.value - a.value);
+  const others = sum(ranked.slice(3), (x) => x.value);
+  const donut = others ? [...ranked.slice(0, 3), { name: "Others", value: others }] : ranked;
+  const donutTitle = { Bookings: "By status", Revenue: "By category", Expenses: "By category", "Ground-wise": "Bookings by ground", Customers: "Top customers", Payments: "Collected by ground" }[tab];
+
+  // running total over dates, for the reports that have them
+  const dateAt = tab === "Bookings" || tab === "Revenue" ? 1 : tab === "Expenses" ? 3 : 0;
+  const daily = new Map<string, number>();
+  if (dateAt) rows.forEach((r) => daily.set(String(r[dateAt]), (daily.get(String(r[dateAt])) ?? 0) + Number(r[2])));
+  let running = 0;
+  const trend = [...daily].sort().map(([date, value]) => ({ name: date.slice(5), value: (running += value) }));
+
   return (
     <div className="space-y-3 p-4">
       <style>{printCss}</style>
@@ -52,8 +81,8 @@ export default function OwnerReports() {
           <select value={period} onChange={(e) => setPeriod(e.target.value)} aria-label="Period" className={compact}>
             {Object.entries(periods).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
           </select>
-          <button type="button" className={compact} disabled={!rows.length} onClick={() => exportCsv(`${tab}-report.csv`, [headers, ...rows])}>Excel</button>
-          <button type="button" className={compact} disabled={!rows.length} onClick={() => window.print()}>PDF</button>
+          <button type="button" className={compact} disabled={!rows.length} onClick={() => { exportCsv(`${tab}-report.csv`, [headers, ...rows]); toast.success("Report downloaded"); }}>Excel</button>
+          <button type="button" className={compact} disabled={!rows.length} onClick={() => { toast.info("Choose Save as PDF in the print window"); window.print(); }}>PDF</button>
         </>, slot)}
       {period === "custom" && (
         <div className="no-print flex gap-2">
@@ -68,7 +97,13 @@ export default function OwnerReports() {
         <p className="text-2xl font-semibold">{sum(rows, (r) => Number(r[2])).toLocaleString("en-IN")}</p>
         <p className="text-sm text-muted-foreground">Total {headers[2].toLowerCase()}, {rows.length} records</p>
       </section>
-      {chart.length > 0 && <BarCard title={`${tab} chart`} data={chart} dataKey="value" name={headers[2]} />}
+      {chart.length > 0 && (
+        <div className="grid gap-3 lg:grid-cols-2">
+          <BarCard title={`${tab} chart`} data={chart} dataKey="value" name={headers[2]} />
+          {donut.length > 0 && <DonutChart title={donutTitle} data={donut} />}
+        </div>
+      )}
+      {trend.length > 1 && <RevenueArea title={`${tab}, running total`} name="Total" data={trend} />}
       <DataTable key={tab} rows={rows} rowKey={(r) => String(r[0])}
         columns={headers.map((label, i) => ({ label, value: (r: (string | number)[]) => r[i] }))} />
     </div>

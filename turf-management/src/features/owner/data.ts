@@ -88,8 +88,11 @@ export function slotsOf(rules: Row) {
 
 export function priceOf(ground: Row, date: string, time: string, rules: Row) {
   const weekend = [0, 6].includes(new Date(`${date}T00:00`).getDay());
+  // extra special prices, written as 2027-01-26=1800, 2027-08-15=2000
+  const special = (ground.customDates ?? "").split(",").map((p) => p.trim().split("=")).find(([d]) => d === date)?.[1];
   const hourly =
-    ground.customDate === date && ground.customPrice ? ground.customPrice
+    Number(special) > 0 ? special!
+    : ground.customDate === date && ground.customPrice ? ground.customPrice
     : ground.peakFrom && ground.peak && time >= ground.peakFrom ? ground.peak
     : weekend && ground.weekend ? ground.weekend
     : ground.price;

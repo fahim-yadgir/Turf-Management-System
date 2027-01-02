@@ -1,6 +1,8 @@
 import { createBrowserRouter, Navigate } from "react-router";
 import AdminLayout from "@/components/layout/AdminLayout";
 import OwnerLayout from "@/components/layout/OwnerLayout";
+import RequireRole from "@/components/common/RequireRole";
+import ErrorState from "@/components/common/ErrorState";
 import Login from "@/pages/auth/Login";
 import NotFound from "@/pages/NotFound";
 import AdminDashboard from "@/pages/admin/Dashboard";
@@ -21,7 +23,8 @@ export const router = createBrowserRouter([
   { path: "/login", element: <Login /> },
   {
     path: "/admin",
-    element: <AdminLayout />,
+    errorElement: <ErrorState />,
+    element: <RequireRole role="super_admin"><AdminLayout /></RequireRole>,
     children: [
       { index: true, element: <Navigate to="dashboard" replace /> },
       { path: "dashboard", element: <AdminDashboard /> },
@@ -34,7 +37,8 @@ export const router = createBrowserRouter([
   },
   {
     path: "/owner",
-    element: <OwnerLayout />,
+    errorElement: <ErrorState />,
+    element: <RequireRole role="turf_owner"><OwnerLayout /></RequireRole>,
     children: [
       { index: true, element: <Navigate to="dashboard" replace /> },
       { path: "dashboard", element: <OwnerDashboard /> },

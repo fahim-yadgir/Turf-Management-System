@@ -1,6 +1,8 @@
-import { CalendarCheck, CalendarClock, Clock, IndianRupee } from "lucide-react";
+import { CalendarClock, Goal, IndianRupee, LandPlot } from "lucide-react";
 import { useState } from "react";
 import { createPortal } from "react-dom";
+import { DonutChart } from "@/components/admin/dashboard/Charts";
+import { GroundBars, PeakHours, RevenueArea } from "@/components/owner/OwnerCharts";
 import BarCard from "@/components/admin/dashboard/BarCard";
 import ListCard from "@/components/admin/dashboard/ListCard";
 import StatCard from "@/components/admin/dashboard/StatCard";
@@ -28,6 +30,18 @@ export default function OwnerDashboard() {
     return { month: d.toLocaleDateString("en-IN", { weekday: "short" }), value: live.filter((b) => b.date === iso(d)).length };
   });
 
+  const revenue = [...Array(7)].map((_, i) => {
+    const d = new Date();
+    d.setDate(d.getDate() - 6 + i);
+    return { name: d.toLocaleDateString("en-IN", { weekday: "short" }), value: sum(transactions.filter((t) => t.type === "Income" && t.date === iso(d)), (t) => Number(t.amount)) };
+  });
+  const inPeriod = live.filter((b) => inRange(b.date));
+  const byGround = grounds.map((g) => ({ name: g.name, value: sum(inPeriod.filter((b) => b.groundId === g.id), (b) => b.amount) }));
+  const bySport = [...new Set(grounds.map((g) => g.sport))].map((sport) => ({
+    name: sport, value: inPeriod.filter((b) => grounds.find((g) => g.id === b.groundId)?.sport === sport).length,
+  }));
+  const hours = slotsOf(rules).map((t) => ({ name: t, value: live.filter((b) => b.time === t).length }));
+
   return (
     <div className="space-y-3 p-4">
       {slot && createPortal(
@@ -38,12 +52,18 @@ export default function OwnerDashboard() {
           </select>
         </>, slot)}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard tone="orange" label="Today's bookings" value={live.filter((b) => b.date === today).length} note={`${locations.length} locations, ${grounds.length} grounds`} icon={CalendarCheck} />
+        <StatCard tone="orange" label="Today's bookings" value={live.filter((b) => b.date === today).length} note={`${locations.length} locations, ${grounds.length} grounds`} icon={Goal} />
         <StatCard tone="blue" label="Revenue" value={rupees(sum(transactions.filter((t) => t.type === "Income" && inRange(t.date)), (t) => Number(t.amount)))} note={periods[period as "today"]} icon={IndianRupee} />
         <StatCard tone="green" label="Upcoming" value={live.filter((b) => b.date > today || (b.date === today && b.time > now)).length} note="Confirmed bookings" icon={CalendarClock} />
-        <StatCard tone="purple" label="Available slots" value={free} note="Rest of today" icon={Clock} />
+        <StatCard tone="purple" label="Available slots" value={free} note="Rest of today" icon={LandPlot} />
       </div>
-      <BarCard title="Bookings, next 7 days" data={chart} dataKey="value" name="Bookings" />
+      <div className="grid gap-3 lg:grid-cols-2">
+        <RevenueArea data={revenue} />
+        <BarCard title="Bookings, next 7 days" data={chart} dataKey="value" name="Bookings" />
+        <DonutChart title={`Bookings by sport, ${periods[period as "today"].toLowerCase()}`} data={bySport} />
+        <GroundBars data={byGround} />
+      </div>
+      <PeakHours data={hours} />
       <div className="grid gap-3 lg:grid-cols-2">
         <ListCard title="Recent bookings" rows={bookings.filter((b) => b.status !== "Blocked").map((b) => ({ title: b.customer, detail: `${b.date} ${b.time}`, value: rupees(b.amount) }))} />
         <ListCard title="Recent transactions" rows={transactions.map((t) => ({ title: t.category, detail: `${t.date}, ${t.type}`, value: rupees(Number(t.amount)) }))} />

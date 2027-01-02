@@ -17,6 +17,7 @@ export default function OwnerFinance() {
   const all = useTransactions();
   const [tab, setTab] = useState<(typeof tabs)[number]>("Overview");
   const [form, setForm] = useState<Money | null>(null);
+  const [receipt, setReceipt] = useState("");
   const slot = useHeaderSlot();
 
   const total = (type: string) => sum(all.filter((t) => t.type === type), (t) => Number(t.amount));
@@ -80,13 +81,18 @@ export default function OwnerFinance() {
             { label: "Amount", value: (t) => Number(t.amount) },
             { label: "Method", value: (t) => t.method },
             { label: "Notes", value: (t) => t.note },
-          ]} />
+          ]}
+          actions={tab === "Expenses" ? (t) => (t.receipt ? <button type="button" className={button} onClick={() => setReceipt(t.receipt)}>Receipt</button> : "-") : undefined} />
+      )}
+
+      {receipt && (
+        <Modal title="Expense receipt" onClose={() => setReceipt("")}><img src={receipt} alt="Expense receipt" className="w-full rounded-lg" /></Modal>
       )}
 
       {form && (
         <Modal title={form.type === "Payment" ? "Collect payment" : `Add ${form.type.toLowerCase()}`} onClose={() => setForm(null)}>
           <SimpleForm values={{ date: iso(), method: "Cash", category: form.booking ? "Booking" : "" }} onSave={saveMoney}
-            fields={[["category", "Category", "text", true], ["amount", "Amount", "number", true], ["date", "Date", "date", true], ["method", "Payment method", "text", true], ["note", "Notes"]]} />
+            fields={[["category", "Category", "text", true], ["amount", "Amount", "number", true], ["date", "Date", "date", true], ["method", "Payment method", "text", true], ["note", "Notes"], ...(form.type === "Expense" ? [["receipt", "Receipt photo", "image"] as [string, string, string]] : [])]} />
         </Modal>
       )}
     </div>
