@@ -7,6 +7,7 @@ import Modal from "@/components/common/Modal";
 import BookingCalendar from "@/components/owner/BookingCalendar";
 import BookingWizard from "@/components/owner/BookingWizard";
 import { button, primary } from "@/components/owner/SimpleForm";
+import { openWhatsApp } from "@/features/owner/whatsapp";
 import { printReceipt } from "@/features/owner/receipt";
 import { iso, priceOf, slotsOf, useHeaderSlot, useOwner, type Booking } from "@/features/owner/data";
 
@@ -14,7 +15,7 @@ const tabs = ["All", "Upcoming", "Completed", "Cancelled"];
 const compact = "h-9 min-w-0 flex-1 rounded-lg border border-border bg-card px-2 text-xs";
 
 export default function OwnerBookings() {
-  const [{ bookings, grounds, rules }, save] = useOwner();
+  const [{ business, bookings, grounds, rules }, save] = useOwner();
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 30_000);
@@ -152,6 +153,12 @@ export default function OwnerBookings() {
             {view.status === "Confirmed" && <button type="button" className={button} onClick={() => { setForm({ old: view }); setView(null); }}>Reschedule</button>}
             {view.status !== "Cancelled" && <button type="button" className={button} onClick={() => cancel(view)}>{view.status === "Blocked" ? "Unblock" : "Cancel booking"}</button>}
             {view.status !== "Blocked" && <button type="button" className={primary} onClick={() => receipt(view)}>PDF receipt</button>}
+            {view.status === "Confirmed" && (
+              <button type="button" className={button} onClick={() => openWhatsApp({
+                mobile: view.mobile, customer: view.customer, turf: business.name, ground: groundName(view.groundId),
+                date: view.date, times: view.time, amount: view.amount, paid: view.paid, id: view.id,
+              })}>Send WhatsApp</button>
+            )}
           </div>
         </Modal>
       )}

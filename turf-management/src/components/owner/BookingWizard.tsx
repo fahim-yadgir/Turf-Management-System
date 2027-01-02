@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { toast } from "sonner";
+import { openWhatsApp } from "@/features/owner/whatsapp";
 import { input, primary } from "@/components/owner/SimpleForm";
 import { iso, priceOf, slotsOf, useOwner, type Booking } from "@/features/owner/data";
 
 
 // old = booking being rescheduled; block = block a slot for maintenance
 export default function BookingWizard({ old, block, onDone }: { old?: Booking; block?: boolean; onDone: () => void }) {
-  const [{ locations, grounds, bookings, rules }, save] = useOwner();
+  const [{ business, locations, grounds, bookings, rules }, save] = useOwner();
   const [locationId, setLocation] = useState(grounds.find((g) => g.id === old?.groundId)?.locationId ?? "");
   const [groundId, setGround] = useState(old?.groundId ?? "");
   const [date, setDate] = useState(old?.date ?? iso());
@@ -44,6 +45,13 @@ export default function BookingWizard({ old, block, onDone }: { old?: Booking; b
       };
     });
     save({ bookings: old ? bookings.map((b) => (b.id === old.id ? created[0] : b)) : [...created, ...bookings] });
+    if (!block && ground) {
+      const opened = openWhatsApp({
+        mobile, customer: customer.trim(), turf: business.name, ground: ground.name, date,
+        times: chosen.join(", "), amount, paid: Number(paid), id: created.map((b) => b.id).join(", "),
+      });
+      if (!opened) toast.error("Allow pop-ups, or send it from View in Bookings");
+    }
     toast.success(block ? "Slot blocked" : old ? "Booking rescheduled" : "Booking confirmed");
     onDone();
   }
